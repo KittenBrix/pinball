@@ -40,15 +40,15 @@
   </g>
 
   <g id="layer-devices">
-    <circle id="bumper-1" data-role="bumper" data-score="100" data-xp="10" cx="215" cy="320" r="26" fill="#e0a526"/>
-    <circle id="bumper-2" data-role="bumper" data-score="100" data-xp="10" cx="365" cy="320" r="26" fill="#e0a526"/>
-    <circle id="bumper-3" data-role="bumper" data-score="150" data-xp="15" cx="290" cy="430" r="26" fill="#e0a526"/>
+    <circle id="bumper-1" data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="215" cy="320" r="26" fill="#e0a526"/>
+    <circle id="bumper-2" data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="365" cy="320" r="26" fill="#e0a526"/>
+    <circle id="bumper-3" data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="290" cy="430" r="26" fill="#e0a526"/>
     <circle id="post-1" data-role="post" cx="290" cy="580" r="10"/>
     <circle id="post-2" data-role="post" cx="190" cy="480" r="8"/>
     <circle id="post-3" data-role="post" cx="400" cy="480" r="8"/>
     <!-- flippers: pivot (x1,y1) to tip at rest (x2,y2) -->
-    <line id="flipper-left" data-role="flipper" x1="170" y1="870" x2="243" y2="908" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
-    <line id="flipper-right" data-role="flipper" x1="390" y1="870" x2="317" y2="908" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+    <line id="flipper-left" data-role="flipper" data-speed="1200" x1="170" y1="870" x2="243" y2="908" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+    <line id="flipper-right" data-role="flipper" data-speed="1200" x1="390" y1="870" x2="317" y2="908" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
     <circle id="puncher" data-role="puncher" data-impulse="0,-3200" data-cooldown="1.5" cx="280" cy="800" r="60" fill="none" stroke="#d65b5b"/>
     <circle id="launcher" data-role="launcher" data-speed="3600" cx="580" cy="900" r="6"/>
   </g>

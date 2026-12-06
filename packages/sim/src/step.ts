@@ -14,7 +14,7 @@ import { fmul, fdiv, vlen, fsin, fcos, turnToRad, FX_ONE, clamp, type Fx } from 
 import { IN_LAUNCH, type TickInputs } from "./input.ts";
 import { nextRng, rngRange } from "./rng.ts";
 import {
-  SUBSTEPS, dutyOn, pointInPolygon, type CompiledTable,
+  SUBSTEPS, speed, dutyOn, pointInPolygon, type CompiledTable,
   WALL_STRIDE, POST_STRIDE, BUMPER_STRIDE, FLIPPER_STRIDE, PUNCHER_STRIDE, ZONE_STRIDE, MAX_TRIGGER_ZONES,
   Z_VSTART, Z_VCOUNT, Z_MINX, Z_MINY, Z_MAXX, Z_MAXY, Z_FX, Z_FY, Z_MAG_X, Z_MAG_Y, Z_MAG_STRENGTH, Z_MAG_RADIUS,
   Z_DAMPING, Z_ACT_MODE, Z_ACT_A, Z_ACT_B, Z_ACT_C, Z_SET_LAYER, Z_DRAIN, Z_SCORE, Z_XP, Z_LAYERS, Z_DIR_X, Z_DIR_Y,
@@ -28,18 +28,29 @@ import {
 } from "./state.ts";
 
 export type SimEvent =
-  | { type: "launch"; tick: number; player: number; ball: number }
+  | { type: "launch"; tick: number; player: number; ball: number; speed: Fx }
   | { type: "drain"; tick: number; player: number; ball: number }
   | { type: "bumper"; tick: number; player: number; index: number; score: number; crit: boolean }
   | { type: "punch"; tick: number; player: number; index: number }
   | { type: "levelUp"; tick: number; player: number; level: number }
-  | { type: "zoneEnter"; tick: number; player: number; ball: number; zone: number };
+  | { type: "zoneEnter"; tick: number; player: number; ball: number; zone: number }
+  /**
+   * A ball struck something. index: wall segment / post / bumper / flipper / other
+   * ball index. Speeds are fixed-point per physics step (toFloat(v) * STEP_RATE = mm/s):
+   * impact = closing speed along the contact normal, before/after = ball speed.
+   * Contacts gentler than MIN_HIT_IMPACT (resting, rolling) are not reported.
+   */
+  | { type: "hit"; tick: number; ball: number; kind: HitKind; index: number; impact: Fx; before: Fx; after: Fx };
+
+export type HitKind = "wall" | "post" | "bumper" | "flipper" | "ball";
 
 const MAX_MICRO = 16;
 const BALL_BALL_RESTITUTION: Fx = 58982; // 0.9
 const LAUNCH_COOLDOWN_TICKS = 30;
 const BUMPER_FLASH_TICKS = 6;
 const CRIT_PERCENT = 10;
+/** closing speed below which a contact is resting/rolling, not a reported hit (events only, no physics effect) */
+const MIN_HIT_IMPACT: Fx = speed(30);
 
 /** XP needed to reach `level` (RPG hook: tune freely, but it is part of the sim). */
 export function xpForLevel(level: number): number {
@@ -90,11 +101,16 @@ export function step(st: Int32Array, t: CompiledTable, L: Layout, inputs: TickIn
       st[o + B_VY] = (st[o + B_VY]! + t.gravity) | 0;
       applyZones(st, t, L, o, b, tick, inputs, events);
       if (!st[o + B_ACTIVE]) continue; // drained by a zone
-      // speed cap
+      // soft speed cap: overspeed drag shrinks the excess over maxSpeed by a
+      // fixed fraction per step (exponential decay back to the cap); the drag is
+      // proportional to the excess and vanishes at the cap. hardMaxSpeed is an
+      // instant clamp that only guards against tunnelling.
       const vx = st[o + B_VX]!, vy = st[o + B_VY]!;
       const sp = vlen(vx, vy);
       if (sp > t.maxSpeed) {
-        const k = fdiv(t.maxSpeed, sp);
+        const capped = sp > t.hardMaxSpeed ? t.hardMaxSpeed : sp;
+        const target = t.maxSpeed + fmul(capped - t.maxSpeed, t.overspeedKeep);
+        const k = fdiv(target, sp);
         st[o + B_VX] = fmul(vx, k);
         st[o + B_VY] = fmul(vy, k);
       }
@@ -117,7 +133,7 @@ export function step(st: Int32Array, t: CompiledTable, L: Layout, inputs: TickIn
         st[o + B_Y] = (st[o + B_Y]! + Math.trunc(st[o + B_VY]! / n)) | 0;
         collideStatic(st, t, L, o, b, tick, events);
       }
-      collideBalls(st, t, L);
+      collideBalls(st, t, L, tick, events);
     }
 
     // drains
@@ -164,7 +180,7 @@ function tryLaunch(st: Int32Array, t: CompiledTable, L: Layout, p: number, tick:
   st[o + B_LAYER] = 0;
   st[o + B_ZONES] = 0;
   st[H_LAUNCH_CD] = LAUNCH_COOLDOWN_TICKS;
-  events?.push({ type: "launch", tick, player: p, ball: slot });
+  events?.push({ type: "launch", tick, player: p, ball: slot, speed: (t.launcher.speed + jitter) | 0 });
 }
 
 function firePuncher(st: Int32Array, t: CompiledTable, L: Layout, k: number, p: number, tick: number, events?: SimEvent[]): void {
@@ -250,6 +266,7 @@ function applyZones(st: Int32Array, t: CompiledTable, L: Layout, o: number, ball
 function resolve(st: Int32Array, o: number, nx: Fx, ny: Fx, pen: Fx, svx: Fx, svy: Fx, e: Fx): Fx {
   st[o + B_X] = (st[o + B_X]! + fmul(nx, pen)) | 0;
   st[o + B_Y] = (st[o + B_Y]! + fmul(ny, pen)) | 0;
+  preVx = st[o + B_VX]!; preVy = st[o + B_VY]!;
   const rvx = st[o + B_VX]! - svx, rvy = st[o + B_VY]! - svy;
   const vn = (fmul(rvx, nx) + fmul(rvy, ny)) | 0;
   if (vn < 0) {
@@ -258,6 +275,14 @@ function resolve(st: Int32Array, o: number, nx: Fx, ny: Fx, pen: Fx, svx: Fx, sv
     st[o + B_VY] = (st[o + B_VY]! - fmul(j, ny)) | 0;
   }
   return vn;
+}
+
+// velocity just before the last resolve() (for hit events)
+let preVx = 0, preVy = 0;
+/** Report a hit if vn (closing speed, negative = approaching) was hard enough. Call right after resolve(). */
+function reportHit(st: Int32Array, o: number, ball: number, kind: HitKind, index: number, vn: Fx, tick: number, events?: SimEvent[]): void {
+  if (!events || vn > -MIN_HIT_IMPACT) return;
+  events.push({ type: "hit", tick, ball, kind, index, impact: -vn | 0, before: vlen(preVx, preVy), after: vlen(st[o + B_VX]!, st[o + B_VY]!) });
 }
 
 // scratch for closest-point results (module-level to avoid allocation; sim is single-threaded)
@@ -286,7 +311,8 @@ function collideStatic(st: Int32Array, t: CompiledTable, L: Layout, o: number, b
     const ax = w[k]!, ay = w[k + 1]!, ex = w[k + 2]!, ey = w[k + 3]!;
     if (bx + r < Math.min(ax, ex) || bx - r > Math.max(ax, ex) || by + r < Math.min(ay, ey) || by - r > Math.max(ay, ey)) continue;
     closestOnSegment(bx, by, ax, ay, ex, ey);
-    contact(st, o, bx - cX, by - cY, r, 0, 0, w[k + 4]!);
+    const vn = contact(st, o, bx - cX, by - cY, r, 0, 0, w[k + 4]!);
+    if (vn !== NO_CONTACT) reportHit(st, o, b, "wall", k / WALL_STRIDE, vn, tick, events);
   }
 
   // posts, bumpers and flippers live on the playfield layer (0) only
@@ -295,7 +321,8 @@ function collideStatic(st: Int32Array, t: CompiledTable, L: Layout, o: number, b
   // posts (static circles)
   const p = t.posts;
   for (let k = 0; k < p.length; k += POST_STRIDE) {
-    contact(st, o, st[o + B_X]! - p[k]!, st[o + B_Y]! - p[k + 1]!, r + p[k + 2]!, 0, 0, e);
+    const vn = contact(st, o, st[o + B_X]! - p[k]!, st[o + B_Y]! - p[k + 1]!, r + p[k + 2]!, 0, 0, e);
+    if (vn !== NO_CONTACT) reportHit(st, o, b, "post", k / POST_STRIDE, vn, tick, events);
   }
 
   // bumpers (circles that kick and score)
@@ -318,6 +345,7 @@ function collideStatic(st: Int32Array, t: CompiledTable, L: Layout, o: number, b
       award(st, L, player, score, bu[k + 5]!, tick, events);
       events?.push({ type: "bumper", tick, player, index: idx, score, crit });
     }
+    reportHit(st, o, b, "bumper", idx, vn, tick, events);
   }
 
   // flippers (rotating capsules)
@@ -335,21 +363,25 @@ function collideStatic(st: Int32Array, t: CompiledTable, L: Layout, o: number, b
     // surface velocity at the contact point: omega x (c - pivot)
     const w = turnToRad(st[so + F_ANGVEL]!);
     const svx = -fmul(w, cY - py) | 0, svy = fmul(w, cX - px);
-    if (contact(st, o, bx - cX, by - cY, reach, svx, svy, e)) st[o + B_LAST_PLAYER] = fl[d + 8]!;
+    const vn = contact(st, o, bx - cX, by - cY, reach, svx, svy, e);
+    if (vn !== NO_CONTACT) {
+      st[o + B_LAST_PLAYER] = fl[d + 8]!;
+      reportHit(st, o, b, "flipper", f, vn, tick, events);
+    }
   }
 }
 
-/** Generic circle-vs-point contact. (dx,dy) = ball centre minus closest point. Returns true on contact. */
-function contact(st: Int32Array, o: number, dx: number, dy: number, reach: Fx, svx: Fx, svy: Fx, e: Fx): boolean {
-  if (dx > reach || dx < -reach || dy > reach || dy < -reach) return false;
+const NO_CONTACT = 0x7fffffff;
+/** Generic circle-vs-point contact. (dx,dy) = ball centre minus closest point. Returns the closing speed (negative = was approaching), or NO_CONTACT. */
+function contact(st: Int32Array, o: number, dx: number, dy: number, reach: Fx, svx: Fx, svy: Fx, e: Fx): Fx {
+  if (dx > reach || dx < -reach || dy > reach || dy < -reach) return NO_CONTACT;
   const d = vlen(dx, dy);
-  if (d >= reach) return false;
+  if (d >= reach) return NO_CONTACT;
   const nx = d === 0 ? 0 : fdiv(dx, d), ny = d === 0 ? -FX_ONE : fdiv(dy, d);
-  resolve(st, o, nx, ny, reach - d, svx, svy, e);
-  return true;
+  return resolve(st, o, nx, ny, reach - d, svx, svy, e);
 }
 
-function collideBalls(st: Int32Array, t: CompiledTable, L: Layout): void {
+function collideBalls(st: Int32Array, t: CompiledTable, L: Layout, tick: number, events?: SimEvent[]): void {
   const reach = t.ballR * 2;
   for (let a = 0; a < L.maxBalls; a++) {
     const oa = L.balls + a * BALL_STRIDE;
@@ -367,9 +399,14 @@ function collideBalls(st: Int32Array, t: CompiledTable, L: Layout): void {
       st[ob + B_X] = (st[ob + B_X]! + fmul(nx, half)) | 0; st[ob + B_Y] = (st[ob + B_Y]! + fmul(ny, half)) | 0;
       const vn = (fmul(st[ob + B_VX]! - st[oa + B_VX]!, nx) + fmul(st[ob + B_VY]! - st[oa + B_VY]!, ny)) | 0;
       if (vn < 0) {
+        const preA = events ? vlen(st[oa + B_VX]!, st[oa + B_VY]!) : 0, preB = events ? vlen(st[ob + B_VX]!, st[ob + B_VY]!) : 0;
         const j = fmul(FX_ONE + BALL_BALL_RESTITUTION, vn) >> 1; // equal masses
         st[oa + B_VX] = (st[oa + B_VX]! + fmul(j, nx)) | 0; st[oa + B_VY] = (st[oa + B_VY]! + fmul(j, ny)) | 0;
         st[ob + B_VX] = (st[ob + B_VX]! - fmul(j, nx)) | 0; st[ob + B_VY] = (st[ob + B_VY]! - fmul(j, ny)) | 0;
+        if (events && vn <= -MIN_HIT_IMPACT) {
+          events.push({ type: "hit", tick, ball: a, kind: "ball", index: b, impact: -vn | 0, before: preA, after: vlen(st[oa + B_VX]!, st[oa + B_VY]!) });
+          events.push({ type: "hit", tick, ball: b, kind: "ball", index: a, impact: -vn | 0, before: preB, after: vlen(st[ob + B_VX]!, st[ob + B_VY]!) });
+        }
       }
     }
   }

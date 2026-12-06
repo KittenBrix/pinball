@@ -15,6 +15,8 @@ import { hashInts } from "./hash.ts";
 export const TICK_RATE = 60; // network / input ticks per second
 export const SUBSTEPS = 4; // physics steps per tick (240 Hz)
 export const STEP_RATE = TICK_RATE * SUBSTEPS;
+export const DEFAULT_OVERSPEED_HALF_LIFE_MS = 50;
+export const DEFAULT_HARD_MAX_FACTOR = 4;
 
 /** mm/s -> mm per physics step, fixed. */
 export function speed(mmPerSec: number): Fx {
@@ -79,8 +81,16 @@ export interface TableDef {
   ballRadius: number;
   /** Effective gravity along the playfield (mm/s^2). Real tables: ~1100. */
   gravity: number;
-  /** Ball speed cap (mm/s). */
+  /**
+   * Soft ball speed cap (mm/s). Above it, an overspeed drag removes a fixed
+   * fraction of the excess every physics step, so the excess decays
+   * exponentially back to the cap; below it, no drag applies.
+   */
   maxSpeed: number;
+  /** Time (ms) for speed above maxSpeed to halve. Default 50. */
+  overspeedHalfLifeMs?: number;
+  /** Absolute ceiling (mm/s) clamped instantly, as a tunnelling guard. Default 4 x maxSpeed. */
+  hardMaxSpeed?: number;
   /** Default wall restitution 0..1. */
   restitution: number;
   maxBalls: number;
@@ -108,6 +118,9 @@ export interface CompiledTable {
   ballR: Fx;
   gravity: Fx;
   maxSpeed: Fx;
+  /** fraction of the excess over maxSpeed kept each physics step */
+  overspeedKeep: Fx;
+  hardMaxSpeed: Fx;
   restitution: Fx;
   maxBalls: number;
   drainY: Fx;
@@ -208,6 +221,8 @@ export function compileTable(def: TableDef): CompiledTable {
   const scalars = [
     fx(def.ballRadius), accel(def.gravity), speed(def.maxSpeed), restitution, def.maxBalls | 0, fx(def.drainY), fx(def.width),
     fx(def.launcher.x), fx(def.launcher.y), speed(def.launcher.speed), speed(def.launcher.speedJitter),
+    fx(Math.pow(0.5, 1000 / ((def.overspeedHalfLifeMs ?? DEFAULT_OVERSPEED_HALF_LIFE_MS) * STEP_RATE))),
+    speed(def.hardMaxSpeed ?? def.maxSpeed * DEFAULT_HARD_MAX_FACTOR),
   ];
   const hash = hashInts([
     ...scalars, -1, ...walls, -2, ...posts, -3, ...bumpers, -4, ...flippers, -5, ...zones, -6, ...verts, -7, ...punchers,
@@ -218,6 +233,7 @@ export function compileTable(def: TableDef): CompiledTable {
     ballR: scalars[0]!, gravity: scalars[1]!, maxSpeed: scalars[2]!, restitution, maxBalls: scalars[4]!,
     drainY: scalars[5]!, width: scalars[6]!,
     launcher: { x: scalars[7]!, y: scalars[8]!, speed: scalars[9]!, jitter: scalars[10]! },
+    overspeedKeep: scalars[11]!, hardMaxSpeed: scalars[12]!,
     walls: new Int32Array(walls), posts: new Int32Array(posts), bumpers: new Int32Array(bumpers),
     flippers: new Int32Array(flippers), zones: new Int32Array(zones), zoneVerts: new Int32Array(verts),
     punchers: new Int32Array(punchers),

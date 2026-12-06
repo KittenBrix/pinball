@@ -38,7 +38,12 @@ export interface TableOptions {
   ballRadius?: number;
   /** effective gravity down the playfield, mm/s^2 (real tables ~1100) */
   gravity?: number;
+  /** soft speed cap, mm/s (see TableDef.maxSpeed) */
   maxSpeed?: number;
+  /** ms for speed above maxSpeed to halve (default 50) */
+  overspeedHalfLifeMs?: number;
+  /** instant clamp, mm/s (default 4 x maxSpeed) */
+  hardMaxSpeed?: number;
   restitution?: number;
   maxBalls?: number;
   /** balls below this line are removed (default: table height) */
@@ -274,6 +279,7 @@ export class TableBuilder {
     return roundDef({
       id: o.id, width: o.width, height: o.height,
       ballRadius: o.ballRadius ?? 13.5, gravity: o.gravity ?? 1100, maxSpeed: o.maxSpeed ?? 5000,
+      overspeedHalfLifeMs: o.overspeedHalfLifeMs, hardMaxSpeed: o.hardMaxSpeed,
       restitution: o.restitution ?? 0.55, maxBalls: o.maxBalls ?? 3, drainY: o.drainY ?? o.height,
       launcher: this.launcher_,
       walls: this.walls_, zones, posts: this.posts_, bumpers: this.bumpers_,

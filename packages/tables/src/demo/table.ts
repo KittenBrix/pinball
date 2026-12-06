@@ -11,7 +11,7 @@ import type { TableDef } from "@pinball/sim";
 export const id = "demo-01";
 
 export default function build(svg: SvgDoc): TableDef {
-  const t = new TableBuilder({ id, width: 600, height: 1000, restitution: 0.55, maxBalls: 3 }).useSvg(svg);
+  const t = new TableBuilder({ id, width: 600, height: 1000, restitution: 0.55, maxBalls: 3, maxSpeed: 2500 }).useSvg(svg);
 
   // 1. everything tagged with data-role
   applySvgRoles(t, svg);

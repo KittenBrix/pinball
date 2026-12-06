@@ -4,7 +4,7 @@
  "height": 1000,
  "ballRadius": 13.5,
  "gravity": 1100,
- "maxSpeed": 5000,
+ "maxSpeed": 2500,
  "restitution": 0.55,
  "maxBalls": 3,
  "drainY": 1000,
@@ -921,7 +921,7 @@
    "x": 215,
    "y": 320,
    "r": 26,
-   "kick": 900,
+   "kick": 450,
    "score": 100,
    "xp": 10
   },
@@ -929,7 +929,7 @@
    "x": 365,
    "y": 320,
    "r": 26,
-   "kick": 900,
+   "kick": 450,
    "score": 100,
    "xp": 10
   },
@@ -937,7 +937,7 @@
    "x": 290,
    "y": 430,
    "r": 26,
-   "kick": 900,
+   "kick": 450,
    "score": 150,
    "xp": 15
   }
@@ -950,7 +950,7 @@
    "radius": 9,
    "restDeg": 27.499139,
    "activeDeg": -27.500861,
-   "degPerSec": 1800,
+   "degPerSec": 1200,
    "button": 1,
    "player": 0
   },
@@ -961,7 +961,7 @@
    "radius": 9,
    "restDeg": 152.500861,
    "activeDeg": 207.500861,
-   "degPerSec": 1800,
+   "degPerSec": 1200,
    "button": 2,
    "player": 0
   }

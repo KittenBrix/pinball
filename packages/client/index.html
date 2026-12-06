@@ -8,7 +8,10 @@
     html, body { margin: 0; height: 100%; background: #0b0d12; color: #e8ebf2; font: 14px system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; }
     #hud { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; pointer-events: none; z-index: 2; }
     #hud .stat b { font-variant-numeric: tabular-nums; }
+    #hud select { pointer-events: auto; background: #1d2230; color: inherit; border: 1px solid #333a4d; border-radius: 6px; padding: 6px 8px; font: inherit; }
     #hud button { pointer-events: auto; background: #1d2230; color: inherit; border: 1px solid #333a4d; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+    #speed { position: fixed; top: 52px; left: 8px; z-index: 2; pointer-events: none; font: 12px ui-monospace, monospace; background: #0b0d12cc; border: 1px solid #333a4d; border-radius: 6px; padding: 6px 8px; line-height: 1.5; white-space: pre; }
+    #speed .over { color: #ff6b6b; font-weight: bold; }
     #log { position: fixed; bottom: 8px; left: 8px; z-index: 2; pointer-events: none; opacity: .85; line-height: 1.5; }
     #help { position: fixed; bottom: 8px; right: 8px; z-index: 2; opacity: .6; text-align: right; pointer-events: none; }
     @media (max-width: 700px) { #help { display: none; } }
@@ -23,9 +26,14 @@
     <button id="restart">Restart</button>
     <button id="download">Download replay</button>
     <button id="verify">Verify replay</button>
+    <button id="zoom-out" title="Zoom out (-)">−</button>
+    <button id="zoom-in" title="Zoom in (+)">+</button>
+    <button id="cam-mode" title="Toggle fit / follow (C); 0 = whole table">Camera</button>
+    <select id="table-pick" title="Table"></select>
   </div>
+  <div id="speed"></div>
   <div id="log"></div>
-  <div id="help">Z / ← left · / / → right · Space launch · X special<br />Touch: left third, right third, centre bottom = launch, centre top = special</div>
+  <div id="help">Z / ← left · / / → right · Space launch · X special<br />Wheel / + − zoom · C fit/follow · 0 whole table<br />Touch: left third, right third, centre bottom = launch, centre top = special</div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
