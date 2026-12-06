@@ -240,7 +240,7 @@ export function exportGameSave(save: GameSave): void {
   const safe = save.playerName.replace(/[^\w-]+/g, "_") || "save";
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `pinball-save-${safe}.json` });
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revoking at once can cancel the download
 }
 
 /** Ask the user for a JSON file; resolves with the parsed save or an error message. */

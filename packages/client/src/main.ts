@@ -14,7 +14,7 @@
  *              ├▶ High scores · Player · Export save
  *              └▶ Main menu
  *
- *   Run ─ pause ─▶ Resume / Settings / Save & quit / Quit without saving
+ *   Run ─ pause (saves) ─▶ Resume / Settings / Save & quit
  *   Run ─ last ball lost ─▶ results (score, clear, story) ─▶ next story table / again / save menu
  *
  * Each game save keeps one run per table (its full state), so the player can
@@ -553,10 +553,7 @@ function pauseScreen(focus = 0): Screen {
   const items: MenuItem[] = [{ label: "Resume", onSelect: resume }];
   items.push({ label: "Settings", onSelect: () => ui.show(settingsScreen(() => ui.show(pauseScreen(1)))) });
   if (s.mode === "game") {
-    items.push(
-      { label: "Save & Quit", hint: "Continue this run later from the save menu", onSelect: () => { if (persist()) endRunToMenu(); } },
-      { label: "Quit without saving", hint: "Goes back to the autosave taken when you paused", onSelect: () => ui.show(confirm("Quit without saving?", "Play since this pause will be lost; the run itself stays saved.", "Quit", endRunToMenu, () => ui.show(pauseScreen(3)))) },
-    );
+    items.push({ label: "Save & Quit", hint: "Continue this run later from the save menu", onSelect: () => { if (persist()) endRunToMenu(); } });
   } else {
     items.push(
       { label: "Restart", onSelect: () => startFree(s.def.id) },
@@ -590,7 +587,7 @@ function downloadReplay(): void {
   const blob = new Blob([JSON.stringify(replay)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `pinball-${replay.seed}-${replay.final.tick}.json` });
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function verifyText(): string {
@@ -719,16 +716,18 @@ renderer.app.ticker.add(() => {
     session.playTimeMs += dt;
     if (current) current.playTimeMs += dt;
     acc = Math.min(acc + dt, MAX_CATCHUP_TICKS * TICK_MS);
-    while (acc >= TICK_MS && phase === "playing") {
+    let ended = false;
+    while (acc >= TICK_MS && !ended) {
       prev.set(session.sim.state);
       input = controls.read();
       const res = session.step(input, events);
       debug.afterTick();
       acc -= TICK_MS;
       if (res === "ballLost") { log("Ball lost"); promptLaunch(); }
-      if (res === "gameOver") onGameOver();
+      if (res === "gameOver") ended = true;
     }
-    checkProgress(events);
+    checkProgress(events); // before game over, so a clear on the last tick is in the final save
+    if (ended) onGameOver();
     for (const e of events.splice(0)) {
       debug.event(e);
       if (e.type === "launch") banner("");
