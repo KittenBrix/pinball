@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Demo table geometry. 1 unit = 1 mm. y grows towards the drain.
+  Open in Inkscape / Illustrator / Figma. Keep the viewBox, keep the ids.
+  Elements with data-role become table parts automatically (see packages/tablekit/src/roles.ts);
+  elements with only an id are picked up by table.ts; everything else is artwork and ignored.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 1000" width="600mm" height="1000mm">
+  <g id="layer-walls" fill="none" stroke="#8fa3c7" stroke-width="3">
+    <!-- outer cabinet with rounded top corners: solid on both layers so ramp balls stay in -->
+    <path id="outer" data-role="wall" data-layers="0 1" d="M0 1000 V150 A150 150 0 0 1 150 0 H450 A150 150 0 0 1 600 150 V1000"/>
+    <!-- plunger lane divider -->
+    <line id="lane" data-role="wall" x1="560" y1="270" x2="560" y2="1000"/>
+    <!-- curved guides down to the flippers -->
+    <path id="left-guide" data-role="wall" d="M0 700 C40 760 110 820 168 862"/>
+    <path id="right-guide" data-role="wall" d="M560 700 C520 760 450 820 392 862"/>
+    <!-- slingshot (the right one is mirrored in code) -->
+    <polygon id="left-sling" points="95,650 95,760 150,790" />
+    <!-- ramp rails: only exist on layer 1 -->
+    <path id="ramp-rail-outer" d="M22 660 V230 Q22 150 100 120"/>
+    <path id="ramp-rail-inner" d="M118 660 V250 Q118 205 150 190"/>
+  </g>
+
+  <g id="layer-zones" stroke="none" fill-opacity="0.25">
+    <!-- ramp: entry lifts the ball to layer 1, exit drops it back -->
+    <rect id="ramp-entry" x="24" y="600" width="92" height="30" fill="#5bd6a5"/>
+    <rect id="ramp-fallback" x="24" y="640" width="92" height="30" fill="#5bd6a5"/>
+    <path id="ramp-exit" d="M60 150 L130 120 L160 180 L118 200 Z" fill="#5bd6a5"/>
+    <rect id="ramp-surface" x="22" y="200" width="96" height="460" fill="#5bd6a5"/>
+    <!-- gravity well: on 3 s, off 2 s -->
+    <circle id="well" data-role="zone" data-magnet="2600" data-when="cycle:3,2" cx="300" cy="175" r="105" fill="#a55bd6"/>
+    <!-- wind tunnel on the right, blows up-left -->
+    <rect id="wind" data-role="zone" data-slope="-110,2400" data-when="cycle:2,2" x="450" y="420" width="90" height="200" fill="#3a6ea5"/>
+    <!-- top rollover lanes -->
+    <rect id="roll-1" data-role="zone" data-score="50" data-xp="5" x="210" y="20" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-2" data-role="zone" data-score="50" data-xp="5" x="280" y="20" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-3" data-role="zone" data-score="50" data-xp="5" x="350" y="20" width="40" height="30" fill="#ffd43b"/>
+    <!-- magnet save above the drain, while the special button is held -->
+    <circle id="save-magnet" data-role="zone" data-magnet="3200,70" data-when="button:special" cx="280" cy="930" r="70" fill="#ff6b6b"/>
+  </g>
+
+  <g id="layer-devices">
+    <circle id="bumper-1" data-role="bumper" data-score="100" data-xp="10" cx="215" cy="320" r="26" fill="#e0a526"/>
+    <circle id="bumper-2" data-role="bumper" data-score="100" data-xp="10" cx="365" cy="320" r="26" fill="#e0a526"/>
+    <circle id="bumper-3" data-role="bumper" data-score="150" data-xp="15" cx="290" cy="430" r="26" fill="#e0a526"/>
+    <circle id="post-1" data-role="post" cx="290" cy="580" r="10"/>
+    <circle id="post-2" data-role="post" cx="190" cy="480" r="8"/>
+    <circle id="post-3" data-role="post" cx="400" cy="480" r="8"/>
+    <!-- flippers: pivot (x1,y1) to tip at rest (x2,y2) -->
+    <line id="flipper-left" data-role="flipper" x1="170" y1="870" x2="243" y2="908" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+    <line id="flipper-right" data-role="flipper" x1="390" y1="870" x2="317" y2="908" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+    <circle id="puncher" data-role="puncher" data-impulse="0,-3200" data-cooldown="1.5" cx="280" cy="800" r="60" fill="none" stroke="#d65b5b"/>
+    <circle id="launcher" data-role="launcher" data-speed="3600" cx="580" cy="900" r="6"/>
+  </g>
+</svg>

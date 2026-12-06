@@ -1,0 +1,8 @@
+{
+  "name": "@pinball/tables",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./baked/index.ts" },
+  "dependencies": { "@pinball/sim": "*", "@pinball/tablekit": "*" }
+}

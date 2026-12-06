@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Pinball</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0d12; color: #e8ebf2; font: 14px system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; }
+    #hud { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; pointer-events: none; z-index: 2; }
+    #hud .stat b { font-variant-numeric: tabular-nums; }
+    #hud button { pointer-events: auto; background: #1d2230; color: inherit; border: 1px solid #333a4d; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+    #log { position: fixed; bottom: 8px; left: 8px; z-index: 2; pointer-events: none; opacity: .85; line-height: 1.5; }
+    #help { position: fixed; bottom: 8px; right: 8px; z-index: 2; opacity: .6; text-align: right; pointer-events: none; }
+    @media (max-width: 700px) { #help { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <span class="stat">Score <b id="score">0</b></span>
+    <span class="stat">XP <b id="xp">0</b></span>
+    <span class="stat">Level <b id="level">0</b></span>
+    <span class="stat">Tick <b id="tick">0</b></span>
+    <button id="restart">Restart</button>
+    <button id="download">Download replay</button>
+    <button id="verify">Verify replay</button>
+  </div>
+  <div id="log"></div>
+  <div id="help">Z / ← left · / / → right · Space launch · X special<br />Touch: left third, right third, centre bottom = launch, centre top = special</div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "pinball",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @pinball/client",
+    "build": "npm run build -w @pinball/client",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "verify": "tsx tools/verify-cli/verify.ts",
+    "det-test": "tsx tools/det-test/det-test.ts",
+    "record-sample": "tsx tools/verify-cli/record-sample.ts",
+    "signaling": "tsx packages/signaling/src/server.ts",
+    "gen-trig": "tsx tools/gen-trig/gen-trig.ts",
+    "bake": "tsx tools/bake-tables/bake.ts",
+    "predev": "npm run bake",
+    "prebuild": "npm run bake",
+    "bake:check": "tsx tools/bake-tables/bake.ts --check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

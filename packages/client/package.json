@@ -1,0 +1,19 @@
+{
+  "name": "@pinball/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@pinball/sim": "*",
+    "@pinball/replay": "*",
+    "@pinball/net": "*",
+    "@pinball/tables": "*",
+    "pixi.js": "^8.23.0"
+  },
+  "devDependencies": { "vite": "^8.4.1" }
+}
