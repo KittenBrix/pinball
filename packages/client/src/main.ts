@@ -53,6 +53,7 @@ const camLabel = () => { $("cam-mode").textContent = camera.mode === "fit" ? "Ca
 const ZOOM_STEP = 1.25;
 renderer.app.canvas.addEventListener("wheel", (e) => { e.preventDefault(); camera.zoomBy(Math.exp(-e.deltaY * 0.0015)); camLabel(); }, { passive: false });
 addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser zoom (Ctrl +/-/0) alone
   if (e.code === "Equal" || e.code === "NumpadAdd") camera.zoomBy(ZOOM_STEP);
   else if (e.code === "Minus" || e.code === "NumpadSubtract") camera.zoomBy(1 / ZOOM_STEP);
   else if (e.code === "Digit0" || e.code === "Numpad0") camera.setMode("fit");
