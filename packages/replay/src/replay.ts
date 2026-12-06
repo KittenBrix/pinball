@@ -7,7 +7,7 @@
  */
 import {
   Simulation, SIM_BUILD_ID, compileTable, MAX_PLAYERS, PLAYER_STRIDE, P_SCORE, P_XP, P_LEVEL,
-  type TableDef, type CompiledTable,
+  decodeSnapshot, SnapshotError, type TableDef, type CompiledTable, type SimSnapshot,
 } from "@pinball/sim";
 
 export const REPLAY_FORMAT = 1;
@@ -33,6 +33,12 @@ export interface Replay {
   /** [tick, stateHash] taken AFTER stepping `tick`. */
   checkpoints: [number, string][];
   final: { tick: number; hash: string; scores: number[]; xp: number[]; levels: number[] };
+  /**
+   * Where the run starts. Absent: a fresh table from `seed` at tick 0. Present:
+   * this exact state (e.g. a save that was edited by hand); input ticks and
+   * checkpoints continue from start.tick.
+   */
+  start?: SimSnapshot;
   meta?: Record<string, unknown>;
 }
 
@@ -40,8 +46,13 @@ export interface Replay {
 
 /** Run-length input encoder for one player. */
 export class InputTrackWriter {
-  readonly data: number[] = [];
+  readonly data: number[];
   private last = 0;
+  /** Continue an existing track. */
+  constructor(data: number[] = []) {
+    this.data = data.slice();
+    if (this.data.length >= 2) this.last = this.data[this.data.length - 1]!;
+  }
   push(tick: number, bits: number): void {
     if (bits !== this.last) {
       this.data.push(tick, bits);
@@ -73,16 +84,21 @@ export interface RecorderOptions {
   loadouts?: PlayerLoadout[];
   checkpointEvery?: number;
   meta?: Record<string, unknown>;
+  /** the run starts from this state instead of a fresh table */
+  start?: SimSnapshot;
+  /** continue recording after these inputs/checkpoints (a resumed save) */
+  history?: { inputs: number[][]; checkpoints: [number, string][] };
 }
 
 /** Records a run. Call `record(tick, inputs, state)` after each sim step. */
 export class ReplayRecorder {
   private readonly tracks: InputTrackWriter[];
-  private readonly checkpoints: [number, string][] = [];
+  private readonly checkpoints: [number, string][];
   private readonly every: number;
 
   constructor(private readonly opts: RecorderOptions) {
-    this.tracks = Array.from({ length: opts.playerCount }, () => new InputTrackWriter());
+    this.tracks = Array.from({ length: opts.playerCount }, (_, p) => new InputTrackWriter(opts.history?.inputs[p]));
+    this.checkpoints = opts.history?.checkpoints.map(([t, h]) => [t, h] as [number, string]) ?? [];
     this.every = opts.checkpointEvery ?? 60;
   }
 
@@ -108,6 +124,7 @@ export class ReplayRecorder {
       checkpointEvery: this.every,
       checkpoints: this.checkpoints.slice(),
       final: { tick: sim.tick - 1, hash: sim.hash(), scores: stat(P_SCORE), xp: stat(P_XP), levels: stat(P_LEVEL) },
+      ...(this.opts.start ? { start: this.opts.start } : {}),
       meta: this.opts.meta,
     };
   }
@@ -119,7 +136,7 @@ export type VerifyResult =
   | { ok: true; ticks: number; finalHash: string; scores: number[] }
   | {
       ok: false;
-      reason: "format" | "sim-build" | "unknown-table" | "table-hash" | "players" | "checkpoint" | "final";
+      reason: "format" | "sim-build" | "unknown-table" | "table-hash" | "players" | "start" | "checkpoint" | "final";
       message: string;
       /** For checkpoint failures: the last tick known good and the first tick known bad. */
       lastGoodTick?: number;
@@ -142,11 +159,20 @@ export function verifyReplay(replay: Replay, tables: Record<string, TableDef>): 
   }
 
   const sim = new Simulation(table, replay.seed, replay.playerCount);
+  if (replay.start) {
+    try {
+      sim.state = decodeSnapshot(replay.start, table, sim.layout);
+    } catch (e) {
+      if (e instanceof SnapshotError) return { ok: false, reason: "start", message: `start state: ${e.message}` };
+      throw e;
+    }
+  }
   const readers = replay.inputs.map((d) => new InputTrackReader(d));
   const row = new Array<number>(replay.playerCount).fill(0);
   let ci = 0;
-  let lastGood = -1;
-  for (let tick = 0; tick <= replay.final.tick; tick++) {
+  const first = sim.tick;
+  let lastGood = first - 1;
+  for (let tick = first; tick <= replay.final.tick; tick++) {
     for (let p = 0; p < readers.length; p++) row[p] = readers[p]!.bitsAt(tick);
     sim.step(row);
     const cp = replay.checkpoints[ci];
@@ -169,5 +195,5 @@ export function verifyReplay(replay: Replay, tables: Record<string, TableDef>): 
   if (scores.some((s, p) => s !== replay.final.scores[p])) {
     return { ok: false, reason: "final", message: `claimed scores ${replay.final.scores} != simulated ${scores}` };
   }
-  return { ok: true, ticks: replay.final.tick + 1, finalHash: sim.hash(), scores };
+  return { ok: true, ticks: replay.final.tick + 1 - first, finalHash: sim.hash(), scores };
 }
