@@ -1,2 +1,6 @@
 import { defineConfig } from "vite";
-export default defineConfig({ server: { host: true }, build: { target: "es2022" } });
+export default defineConfig({
+  // host: listen on all interfaces (LAN / Tailscale); allowedHosts: accept Tailscale MagicDNS names
+  server: { host: true, allowedHosts: [".ts.net"] },
+  build: { target: "es2022" },
+});
