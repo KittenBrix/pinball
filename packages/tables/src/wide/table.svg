@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Wide arena: 4000 x 2400 mm. Too big to read whole on a normal screen, so the
+  follow camera scrolls with a single ball and zooms out when balls spread to
+  opposite corners. Two flipper stations share the buttons (left/right).
+  1 unit = 1 mm, y grows towards the drain.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4000 2400" width="4000mm" height="2400mm">
+  <g id="layer-walls" fill="none" stroke="#8fa3c7" stroke-width="3">
+    <path id="outer" data-role="wall" d="M0 2400 V300 A300 300 0 0 1 300 0 H3700 A300 300 0 0 1 4000 300 V2400"/>
+    <line id="lane" data-role="wall" x1="3955" y1="620" x2="3955" y2="2400"/>
+    <!-- central mound splitting the two stations -->
+    <polygon id="mound" data-role="wall" points="1400,2400 1400,2150 1950,1800 2500,2150 2500,2400"/>
+    <!-- left station -->
+    <path id="left-guide-a" data-role="wall" d="M0 1950 C200 2100 520 2200 788 2268"/>
+    <path id="left-guide-b" data-role="wall" d="M1400 2150 C1250 2190 1120 2230 1012 2268"/>
+    <polygon id="left-sling-a" data-role="wall" data-restitution="0.9" points="600,2020 600,2120 660,2150"/>
+    <polygon id="left-sling-b" data-role="wall" data-restitution="0.9" points="1200,2020 1200,2120 1140,2150"/>
+    <!-- right station -->
+    <path id="right-guide-a" data-role="wall" d="M2500 2150 C2650 2190 2900 2230 3115 2268"/>
+    <path id="right-guide-b" data-role="wall" d="M3955 1950 C3755 2100 3520 2200 3339 2268"/>
+    <polygon id="right-sling-a" data-role="wall" data-restitution="0.9" points="2927,2020 2927,2120 2987,2150"/>
+    <polygon id="right-sling-b" data-role="wall" data-restitution="0.9" points="3527,2020 3527,2120 3467,2150"/>
+  </g>
+
+  <g id="layer-zones" stroke="none" fill-opacity="0.25">
+    <!-- top lane wind carries launched balls to the top-left corner -->
+    <rect id="top-wind" data-role="zone" data-slope="180,1200" x="700" y="20" width="2800" height="200" fill="#3a6ea5"/>
+    <!-- side updrafts (on 2 s, off 3 s, out of phase) lift balls to the top corners -->
+    <rect id="left-updraft" data-role="zone" data-slope="-100,2600" data-when="cycle:2,3" x="40" y="900" width="460" height="800" fill="#3a6ea5"/>
+    <rect id="right-updraft" data-role="zone" data-slope="-80,2600" data-when="cycle:2,3,2.5" x="3400" y="900" width="500" height="800" fill="#3a6ea5"/>
+    <rect id="roll-1" data-role="zone" data-score="50" data-xp="5" x="1750" y="240" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-2" data-role="zone" data-score="50" data-xp="5" x="1930" y="240" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-3" data-role="zone" data-score="50" data-xp="5" x="2110" y="240" width="40" height="30" fill="#ffd43b"/>
+  </g>
+
+  <g id="layer-devices">
+    <!-- top-left, top-right and centre bumper clusters -->
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="450" cy="450" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="650" cy="420" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="550" cy="620" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="3350" cy="420" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="3550" cy="450" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="3450" cy="620" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="1800" cy="900" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="2100" cy="900" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="1950" cy="1100" r="30"/>
+    <circle data-role="post" cx="800" cy="1000" r="10"/>
+    <circle data-role="post" cx="1200" cy="1300" r="10"/>
+    <circle data-role="post" cx="1950" cy="1500" r="10"/>
+    <circle data-role="post" cx="2700" cy="1300" r="10"/>
+    <circle data-role="post" cx="3100" cy="1000" r="10"/>
+    <!-- flippers: left station around x=900, right station around x=3227 -->
+    <line data-role="flipper" data-speed="1200" x1="790" y1="2280" x2="863" y2="2318"/>
+    <line data-role="flipper" data-speed="1200" x1="1010" y1="2280" x2="937" y2="2318"/>
+    <line data-role="flipper" data-speed="1200" x1="3117" y1="2280" x2="3190" y2="2318"/>
+    <line data-role="flipper" data-speed="1200" x1="3337" y1="2280" x2="3264" y2="2318"/>
+    <circle data-role="puncher" data-impulse="0,-3200" data-cooldown="1.5" cx="900" cy="2180" r="60"/>
+    <circle data-role="puncher" data-impulse="0,-3200" data-cooldown="1.5" cx="3227" cy="2180" r="60"/>
+    <circle id="launcher" data-role="launcher" data-speed="3600" cx="3977" cy="2280" r="6"/>
+  </g>
+</svg>

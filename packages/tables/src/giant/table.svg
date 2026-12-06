@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Giant table: 2400 x 4000 mm. The follow camera scrolls with a single ball and
+  zooms out when balls spread between the top corners and the flippers.
+  1 unit = 1 mm, y grows towards the drain.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2400 4000" width="2400mm" height="4000mm">
+  <g id="layer-walls" fill="none" stroke="#8fa3c7" stroke-width="3">
+    <path id="outer" data-role="wall" d="M0 4000 V300 A300 300 0 0 1 300 0 H2100 A300 300 0 0 1 2400 300 V4000"/>
+    <line id="lane" data-role="wall" x1="2355" y1="650" x2="2355" y2="4000"/>
+    <path id="left-guide" data-role="wall" d="M0 3500 C300 3700 700 3800 1065 3868"/>
+    <path id="right-guide" data-role="wall" d="M2355 3500 C2055 3700 1660 3800 1289 3868"/>
+    <polygon id="left-sling" data-role="wall" data-restitution="0.9" points="800,3550 800,3700 880,3740"/>
+    <polygon id="right-sling" data-role="wall" data-restitution="0.9" points="1554,3550 1554,3700 1474,3740"/>
+    <!-- shelves feeding the upper flippers -->
+    <path id="shelf-left-high" data-role="wall" d="M0 1080 C20 1120 30 1160 38 1198"/>
+    <path id="shelf-left-low" data-role="wall" d="M0 2580 C20 2620 30 2660 38 2698"/>
+    <path id="shelf-right" data-role="wall" d="M2355 1780 C2335 1820 2325 1860 2317 1898"/>
+  </g>
+
+  <g id="layer-zones" stroke="none" fill-opacity="0.25">
+    <rect id="top-wind" data-role="zone" data-slope="180,1200" x="600" y="20" width="1400" height="200" fill="#3a6ea5"/>
+    <rect id="left-updraft" data-role="zone" data-slope="-100,2600" data-when="cycle:2,3" x="40" y="1500" width="660" height="1800" fill="#3a6ea5"/>
+    <rect id="right-updraft" data-role="zone" data-slope="-80,2600" data-when="cycle:2,3,2.5" x="1650" y="1000" width="650" height="2300" fill="#3a6ea5"/>
+    <rect id="roll-1" data-role="zone" data-score="50" data-xp="5" x="1060" y="240" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-2" data-role="zone" data-score="50" data-xp="5" x="1160" y="240" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-3" data-role="zone" data-score="50" data-xp="5" x="1260" y="240" width="40" height="30" fill="#ffd43b"/>
+    <circle id="save-magnet" data-role="zone" data-magnet="3200,70" data-when="button:special" cx="1177" cy="3955" r="60" fill="#ff6b6b"/>
+  </g>
+
+  <g id="layer-devices">
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="400" cy="450" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="620" cy="420" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="510" cy="640" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="1780" cy="420" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="2000" cy="450" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="1890" cy="640" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="1050" cy="2100" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="1300" cy="2100" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="1177" cy="2300" r="30"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="950" cy="3200" r="28"/>
+    <circle data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="1400" cy="3200" r="28"/>
+    <circle data-role="post" cx="600" cy="1500" r="10"/>
+    <circle data-role="post" cx="1750" cy="1500" r="10"/>
+    <circle data-role="post" cx="1177" cy="1700" r="10"/>
+    <circle data-role="post" cx="700" cy="2800" r="10"/>
+    <circle data-role="post" cx="1650" cy="2800" r="10"/>
+    <circle data-role="post" cx="1177" cy="3000" r="10"/>
+    <!-- upper flippers on the side walls, then the main pair -->
+    <line data-role="flipper" data-speed="1200" x1="40" y1="1200" x2="125" y2="1242"/>
+    <line data-role="flipper" data-speed="1200" x1="40" y1="2700" x2="125" y2="2742"/>
+    <line data-role="flipper" data-speed="1200" x1="2315" y1="1900" x2="2230" y2="1942"/>
+    <line data-role="flipper" data-speed="1200" x1="1067" y1="3880" x2="1140" y2="3918"/>
+    <line data-role="flipper" data-speed="1200" x1="1287" y1="3880" x2="1214" y2="3918"/>
+    <circle data-role="puncher" data-impulse="0,-3200" data-cooldown="1.5" cx="1177" cy="3780" r="60"/>
+    <circle id="launcher" data-role="launcher" data-speed="3600" cx="2377" cy="3880" r="6"/>
+  </g>
+</svg>
