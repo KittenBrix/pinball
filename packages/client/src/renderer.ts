@@ -1,8 +1,9 @@
 import { Application, Container, Graphics } from "pixi.js";
 import {
-  type Simulation, type ZoneDef, toFloat, TURN, zoneActive, ZONE_STRIDE,
-  BALL_STRIDE, B_ACTIVE, B_X, B_Y, B_LAYER, FLIPPER_STATE_STRIDE, F_ANGLE, H_TICK, MAX_PLAYERS,
+  type Simulation, type ZoneDef, toFloat, TURN, zoneActive, ZONE_STRIDE, STEP_RATE,
+  BALL_STRIDE, B_ACTIVE, B_X, B_Y, B_VX, B_VY, B_LAYER, FLIPPER_STATE_STRIDE, F_ANGLE, H_TICK, MAX_PLAYERS,
 } from "@pinball/sim";
+import { Camera, type CameraMode, type TrackedBall } from "./camera.ts";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -26,17 +27,22 @@ export class Renderer {
   private world = new Container();
   private dynamic = new Graphics();
   private overlay = new Graphics(); // upper layers (ramps) drawn above the playfield
+  readonly camera: Camera;
+  private lastDraw = performance.now();
+  private tracked: TrackedBall[] = [];
 
-  private constructor(readonly app: Application, private sim: Simulation) {}
+  private constructor(readonly app: Application, private sim: Simulation, cameraMode?: CameraMode) {
+    const d = sim.table.def;
+    this.camera = new Camera(d.width, d.height, d.ballRadius, cameraMode);
+  }
 
-  static async create(sim: Simulation): Promise<Renderer> {
+  static async create(sim: Simulation, cameraMode?: CameraMode): Promise<Renderer> {
     const app = new Application();
     await app.init({ background: "#0b0d12", resizeTo: window, antialias: true, autoDensity: true, resolution: Math.min(devicePixelRatio, 2) });
     document.body.appendChild(app.canvas);
-    const r = new Renderer(app, sim);
+    const r = new Renderer(app, sim, cameraMode);
     app.stage.addChild(r.world);
     r.rebuild();
-    addEventListener("resize", () => r.fit());
     return r;
   }
 
@@ -50,14 +56,18 @@ export class Renderer {
     this.world.removeChildren();
     this.overlay = new Graphics();
     this.world.addChild(this.drawStatic(), this.dynamic, this.overlay);
-    this.fit();
+    this.camera.snap();
   }
 
-  private fit(): void {
-    const def = this.sim.table.def;
-    const s = Math.min(innerWidth / def.width, innerHeight / def.height) * 0.94;
-    this.world.scale.set(s);
-    this.world.position.set((innerWidth - def.width * s) / 2, (innerHeight - def.height * s) / 2);
+  /** Point the camera from the balls drawn this frame, then apply it. */
+  private updateCamera(): void {
+    const now = performance.now();
+    const l = this.sim.table.def.launcher;
+    this.camera.update(now - this.lastDraw, this.tracked, { x: l.x, y: l.y });
+    this.lastDraw = now;
+    const tf = this.camera.transform();
+    this.world.scale.set(tf.scale);
+    this.world.position.set(tf.x, tf.y);
   }
 
   private drawStatic(): Graphics {
@@ -103,6 +113,7 @@ export class Renderer {
       g.moveTo(f.x, f.y).lineTo(f.x + Math.cos(a) * f.length, f.y + Math.sin(a) * f.length)
         .stroke({ width: f.radius * 2, color: "#e8ebf2", cap: "round" });
     });
+    this.tracked.length = 0;
     for (let b = 0; b < L.maxBalls; b++) {
       const o = L.balls + b * BALL_STRIDE;
       if (!st[o + B_ACTIVE]) continue;
@@ -111,7 +122,9 @@ export class Renderer {
       const y = fresh ? toFloat(st[o + B_Y]!) : lerp(toFloat(prev[o + B_Y]!), toFloat(st[o + B_Y]!), alpha);
       const layer = st[o + B_LAYER]!;
       const r = toFloat(t.ballR) * (layer > 0 ? 1.15 : 1); // raised balls look a bit bigger
+      this.tracked.push({ x, y, vx: toFloat(st[o + B_VX]!) * STEP_RATE, vy: toFloat(st[o + B_VY]!) * STEP_RATE });
       (layer > 0 ? over : g).circle(x, y, r).fill(layer > 0 ? "#e9fff6" : "#d9dee8").stroke({ width: 2, color: layer > 0 ? LAYER_COLORS[layer % 4]! : "#ffffff" });
     }
+    this.updateCamera();
   }
 }

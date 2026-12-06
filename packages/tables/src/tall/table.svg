@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Tall test table for the follow camera: 800 x 2600 mm (2.6x the demo's height).
+  1 unit = 1 mm, y grows towards the drain. Same conventions as demo/table.svg.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 2600" width="800mm" height="2600mm">
+  <g id="layer-walls" fill="none" stroke="#8fa3c7" stroke-width="3">
+    <path id="outer" data-role="wall" d="M0 2600 V200 A200 200 0 0 1 200 0 H600 A200 200 0 0 1 800 200 V2600"/>
+    <!-- plunger lane runs the full height on the right -->
+    <line id="lane" data-role="wall" x1="755" y1="420" x2="755" y2="2600"/>
+    <!-- lower guides into the main flippers -->
+    <path id="left-guide" data-role="wall" d="M0 2250 C50 2330 160 2410 253 2457"/>
+    <path id="right-guide" data-role="wall" d="M755 2250 C705 2330 600 2410 502 2457"/>
+    <!-- lower slingshots -->
+    <polygon id="left-sling" data-role="wall" data-restitution="0.9" points="130,2180 130,2300 200,2340"/>
+    <polygon id="right-sling" data-role="wall" data-restitution="0.9" points="625,2180 625,2300 555,2340"/>
+    <!-- mid-table shelves feeding the upper flippers -->
+    <path id="left-shelf" data-role="wall" d="M0 1300 C20 1340 30 1380 38 1418"/>
+    <path id="right-shelf" data-role="wall" d="M755 1060 C735 1100 725 1140 717 1178"/>
+  </g>
+
+  <g id="layer-zones" stroke="none" fill-opacity="0.25">
+    <!-- top rollovers -->
+    <rect id="roll-1" data-role="zone" data-score="50" data-xp="5" x="260" y="30" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-2" data-role="zone" data-score="50" data-xp="5" x="360" y="30" width="40" height="30" fill="#ffd43b"/>
+    <rect id="roll-3" data-role="zone" data-score="50" data-xp="5" x="460" y="30" width="40" height="30" fill="#ffd43b"/>
+    <!-- mid rollover band, scores for balls going up -->
+    <rect id="mid-band" data-role="zone" data-score="25" data-xp="3" data-enter-dir="-90" x="200" y="1250" width="355" height="24" fill="#ffd43b"/>
+    <!-- magnet save above the drain while special is held -->
+    <circle id="save-magnet" data-role="zone" data-magnet="3200,70" data-when="button:special" cx="377" cy="2545" r="60" fill="#ff6b6b"/>
+  </g>
+
+  <g id="layer-devices">
+    <!-- top bumper triangle -->
+    <circle id="bumper-1" data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="300" cy="380" r="28" fill="#e0a526"/>
+    <circle id="bumper-2" data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="470" cy="380" r="28" fill="#e0a526"/>
+    <circle id="bumper-3" data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="385" cy="520" r="28" fill="#e0a526"/>
+    <!-- lower bumper cluster -->
+    <circle id="bumper-4" data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="300" cy="1900" r="26" fill="#e0a526"/>
+    <circle id="bumper-5" data-role="bumper" data-kick="450" data-score="100" data-xp="10" cx="455" cy="1900" r="26" fill="#e0a526"/>
+    <circle id="bumper-6" data-role="bumper" data-kick="450" data-score="150" data-xp="15" cx="377" cy="2020" r="26" fill="#e0a526"/>
+    <!-- posts scattered through the middle -->
+    <circle id="post-1" data-role="post" cx="200" cy="800" r="9"/>
+    <circle id="post-2" data-role="post" cx="560" cy="860" r="9"/>
+    <circle id="post-3" data-role="post" cx="377" cy="1000" r="10"/>
+    <circle id="post-4" data-role="post" cx="250" cy="1600" r="9"/>
+    <circle id="post-5" data-role="post" cx="505" cy="1650" r="9"/>
+    <!-- upper flippers (same buttons as the main pair) -->
+    <line id="flipper-upper-left" data-role="flipper" data-speed="1200" x1="40" y1="1420" x2="125" y2="1462"/>
+    <line id="flipper-upper-right" data-role="flipper" data-speed="1200" x1="715" y1="1180" x2="630" y2="1222"/>
+    <!-- main flippers -->
+    <line id="flipper-left" data-role="flipper" data-speed="1200" x1="255" y1="2460" x2="340" y2="2505"/>
+    <line id="flipper-right" data-role="flipper" data-speed="1200" x1="500" y1="2460" x2="415" y2="2505"/>
+    <circle id="puncher" data-role="puncher" data-impulse="0,-3200" data-cooldown="1.5" cx="377" cy="2380" r="60" fill="none" stroke="#d65b5b"/>
+    <circle id="launcher" data-role="launcher" data-speed="3600" cx="777" cy="2480" r="6"/>
+  </g>
+</svg>
