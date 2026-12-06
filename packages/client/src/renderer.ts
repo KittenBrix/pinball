@@ -27,13 +27,17 @@ export class Renderer {
   private world = new Container();
   private dynamic = new Graphics();
   private overlay = new Graphics(); // upper layers (ramps) drawn above the playfield
-  readonly camera: Camera;
+  camera: Camera;
   private lastDraw = performance.now();
   private tracked: TrackedBall[] = [];
 
   private constructor(readonly app: Application, private sim: Simulation, cameraMode?: CameraMode) {
+    this.camera = Renderer.cameraFor(sim, cameraMode);
+  }
+
+  private static cameraFor(sim: Simulation, mode?: CameraMode): Camera {
     const d = sim.table.def;
-    this.camera = new Camera(d.width, d.height, d.ballRadius, cameraMode);
+    return new Camera(d.width, d.height, d.ballRadius, mode);
   }
 
   static async create(sim: Simulation, cameraMode?: CameraMode): Promise<Renderer> {
@@ -46,9 +50,10 @@ export class Renderer {
     return r;
   }
 
-  /** Call after switching tables. */
-  setSim(sim: Simulation): void {
+  /** Show another simulation, with a fresh camera (`cameraMode`, or auto when omitted). */
+  setSim(sim: Simulation, cameraMode?: CameraMode): void {
     this.sim = sim;
+    this.camera = Renderer.cameraFor(sim, cameraMode);
     this.rebuild();
   }
 

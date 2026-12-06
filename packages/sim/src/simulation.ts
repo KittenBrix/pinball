@@ -8,7 +8,7 @@ import type { TickInputs } from "./input.ts";
  * only verify against the exact same build.
  * TODO: replace with a content hash of the bundled sim package at build time.
  */
-export const SIM_BUILD_ID = "sim-0.1.0";
+export const SIM_BUILD_ID = "sim-0.2.0"; // 0.2: soft speed cap (overspeed drag)
 
 /** Convenience wrapper: one table, one state buffer. */
 export class Simulation {

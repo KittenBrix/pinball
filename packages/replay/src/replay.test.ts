@@ -69,3 +69,42 @@ describe("replay", () => {
     if (!res.ok) expect(res.reason).toBe("table-hash");
   });
 });
+
+describe("replay segments and resumed recording", () => {
+  it("a recorder continued from history produces the same replay as one uninterrupted recording", () => {
+    const table = compileTable(testTable);
+    const seq = (t: number) => (t % 200 === 0 ? IN_LAUNCH : 0) | (t % 45 < 6 ? IN_LEFT : 0);
+    const whole = new Simulation(table, 9, 1);
+    const recA = new ReplayRecorder({ table, seed: 9, playerCount: 1 });
+    for (let t = 0; t < 1200; t++) { whole.step([seq(t)]); recA.record(t, [seq(t)], whole); }
+
+    const part = new Simulation(table, 9, 1);
+    const rec1 = new ReplayRecorder({ table, seed: 9, playerCount: 1 });
+    for (let t = 0; t < 500; t++) { part.step([seq(t)]); rec1.record(t, [seq(t)], part); }
+    const mid = JSON.parse(JSON.stringify(rec1.finish(part))) as Replay;
+    const rec2 = new ReplayRecorder({ table, seed: 9, playerCount: 1, history: { inputs: mid.inputs, checkpoints: mid.checkpoints } });
+    for (let t = 500; t < 1200; t++) { part.step([seq(t)]); rec2.record(t, [seq(t)], part); }
+
+    expect(JSON.stringify(rec2.finish(part))).toBe(JSON.stringify(recA.finish(whole)));
+    expect(verifyReplay(rec2.finish(part), tables).ok).toBe(true);
+  });
+
+  it("a segment that starts from an edited snapshot verifies", async () => {
+    const { encodeSnapshot } = await import("@pinball/sim");
+    const table = compileTable(testTable);
+    const sim = new Simulation(table, 4, 1);
+    for (let t = 0; t < 300; t++) sim.step([t === 0 ? IN_LAUNCH : 0]);
+    const snap = encodeSnapshot(sim.state, sim.layout);
+    Object.assign(snap.balls[0]!, { active: true, x: 300, y: 400, vx: 1500, vy: -900, layer: 0 }); // hand edit: place a ball
+    const { decodeSnapshot } = await import("@pinball/sim");
+    sim.state = decodeSnapshot(snap, table, sim.layout);
+    const rec = new ReplayRecorder({ table, seed: 4, playerCount: 1, start: snap });
+    for (let t = 300; t < 900; t++) { const b = t % 40 < 5 ? IN_RIGHT : 0; sim.step([b]); rec.record(t, [b], sim); }
+    const replay = JSON.parse(JSON.stringify(rec.finish(sim))) as Replay;
+    const res = verifyReplay(replay, tables);
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.ticks).toBe(600);
+    // and the edit matters: verifying without the start state fails
+    expect(verifyReplay({ ...replay, start: undefined }, tables).ok).toBe(false);
+  });
+});

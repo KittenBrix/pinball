@@ -16,7 +16,7 @@ export const H_TICK = 0;
 export const H_RNG = 1;
 export const H_PLAYERS = 2;
 export const H_LAUNCH_CD = 3;
-export const HEADER_SIZE = 8; // a few spare slots for future fields
+export const HEADER_SIZE = 8; // a few spare slots for future fields (add any new field to snapshot.ts too)
 
 // ball record
 export const B_ACTIVE = 0;

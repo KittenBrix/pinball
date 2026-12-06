@@ -6,4 +6,5 @@ export * from "./table.ts";
 export * from "./state.ts";
 export * from "./step.ts";
 export * from "./simulation.ts";
+export * from "./snapshot.ts";
 export { testTable } from "./tables/testTable.ts";
