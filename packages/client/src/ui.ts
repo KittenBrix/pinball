@@ -4,7 +4,7 @@
  * A screen is a title plus a list of items. Navigation:
  *   keyboard  ↑/↓ move · ←/→ change a value · Enter/Space choose · Esc/Backspace back
  *   gamepad   d-pad move/change · A choose · B back
- *   mouse     hover to focus, click to choose · touch: tap
+ *   mouse     hover to focus, click to choose · touch: tap (on a ◀ value ▶ row, tap the left or right half)
  * Screens with their own input (initials entry, key capture) handle keys first via onKey.
  */
 export interface MenuItem {
@@ -107,9 +107,16 @@ export class UI {
           row.append(el("span", "ui-value", it.onChange ? `◀ ${v} ▶` : v));
         }
         row.addEventListener("pointerenter", () => { if (!isDisabled(it) && this.focus !== i) { this.focus = i; this.render(); } });
-        row.addEventListener("click", () => {
+        row.addEventListener("click", (ev) => {
           if (isDisabled(it)) return;
           this.focus = i;
+          // a value item (no onSelect) on touch or mouse: tap the left half for ◀, the right half for ▶.
+          // Keyboard/gamepad activation has detail 0 and simply cycles forward, as before.
+          if (!it.onSelect && it.onChange && ev.detail > 0) {
+            const r = row.getBoundingClientRect();
+            this.change(ev.clientX < r.left + r.width / 2 ? -1 : 1);
+            return;
+          }
           this.choose(); // a value item without onSelect cycles forward
         });
         list.append(row);

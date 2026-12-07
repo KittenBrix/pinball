@@ -27,6 +27,13 @@ export default function build(svg: SvgDoc): TableDef {
     uphill: { area: "ramp-surface", angleDeg: 90, strength: 700 }, // pulls back down the ramp
   });
   t.zone("ramp-fallback", { setLayer: 0, layers: [1] }); // rolled back out of the ramp
+  // cap over the ramp's exit: a ball dropping off the top (layer 0) is turned down and right, not into the cabinet arc
+  t.walls(Shape.line([98, 92], [150, 68]), { id: "ramp-cap", layers: [0] });
+  // magnetic rail up the middle of the ramp: guides the ball between the side rails, released at both ends
+  t.rail([110, 600], [110, 190], { id: "ramp-magnet", strength: 1500, radius: 40, layers: [1] });
+
+  // one-way gate across the launch lane's top: balls can be launched up through it, but can't drop into the lane
+  t.walls(Shape.line([560, 270], [600, 235]), { id: "lane-oneway", oneWay: [0, -1] });
 
   // 3. pure code shapes: a sand trap that eats speed
   t.zone(Shape.ellipse(450, 700, 45, 28), { id: "sand", friction: 0.7 });

@@ -49,6 +49,33 @@ export interface WallDef {
   restitution?: number;
   /** bitmask of ball layers this wall collides with (default 1 = playfield layer 0) */
   layers?: number;
+  /**
+   * One-way wall: balls may cross it only while moving along this vector (dot product > 0).
+   * Crossing against it bounces, like a normal wall. Omit for a two-sided wall.
+   */
+  oneWay?: Pt;
+}
+
+/**
+ * Magnetic rail: a straight segment with an effect area around it. The area is
+ * a strip `radius` wide on each side of the segment, ending square at A and B.
+ * Inside it, a ball is pulled towards the nearest point on the segment (the
+ * tangent point), with strength falling linearly from `strength` on the line to
+ * 0 at `radius`. Outside the strip, the rail does nothing, so the ball is let go
+ * as it leaves either end.
+ */
+export interface RailDef {
+  id?: string;
+  a: Pt;
+  b: Pt;
+  /** peak pull on the line (mm/s^2); positive attracts, negative repels */
+  strength: number;
+  /** half-width of the effect area (mm), also the distance at which the pull reaches 0 */
+  radius: number;
+  /** fraction of the velocity perpendicular to the rail kept per physics step while the ball is in the area (e.g. 0.9). Stops the ball swinging across the line. */
+  dampingPerStep?: number;
+  /** ball layers this rail acts on (default: all) */
+  layers?: number;
 }
 
 export interface ZoneDef {
@@ -99,6 +126,8 @@ export interface TableDef {
   launcher: { x: number; y: number; speed: number; speedJitter: number };
   walls: WallDef[];
   zones: ZoneDef[];
+  /** magnetic rails (see RailDef). Optional: omitted or empty means none. */
+  rails?: RailDef[];
   posts: { x: number; y: number; r: number }[];
   bumpers: { x: number; y: number; r: number; kick: number; score: number; xp: number }[];
   flippers: {
@@ -127,12 +156,14 @@ export interface CompiledTable {
   width: Fx;
   launcher: { x: Fx; y: Fx; speed: Fx; jitter: Fx };
   walls: Int32Array; // segments, stride WALL_STRIDE
+  wallPass: Int32Array; // per segment: one-way pass direction (Fx x, y); 0,0 = two-sided
   posts: Int32Array;
   bumpers: Int32Array;
   flippers: Int32Array;
   zones: Int32Array; // stride ZONE_STRIDE
   zoneVerts: Int32Array; // x,y pairs referenced by zones
   punchers: Int32Array;
+  rails: Int32Array; // stride RAIL_STRIDE
 }
 
 export const WALL_STRIDE = 6; // ax ay bx by restitution layerMask
@@ -140,6 +171,7 @@ export const POST_STRIDE = 3;
 export const BUMPER_STRIDE = 6;
 export const FLIPPER_STRIDE = 9;
 export const PUNCHER_STRIDE = 8;
+export const RAIL_STRIDE = 9; // ax ay ux uy len strength radius damping layers
 
 // zone record
 export const Z_VSTART = 0, Z_VCOUNT = 1, Z_MINX = 2, Z_MINY = 3, Z_MAXX = 4, Z_MAXY = 5;
@@ -167,6 +199,7 @@ export function compileTable(def: TableDef): CompiledTable {
   const restitution = fx(def.restitution);
 
   const walls: number[] = [];
+  const wallPass: number[] = [];
   for (const w of def.walls) {
     const pts = w.points;
     const e = w.restitution === undefined ? restitution : fx(w.restitution);
@@ -175,6 +208,7 @@ export function compileTable(def: TableDef): CompiledTable {
     for (let i = 0; i < n; i++) {
       const a = pts[i]!, b = pts[(i + 1) % pts.length]!;
       walls.push(fx(a[0]), fx(a[1]), fx(b[0]), fx(b[1]), e, layers);
+      wallPass.push(w.oneWay ? fx(w.oneWay[0]) : 0, w.oneWay ? fx(w.oneWay[1]) : 0);
     }
   }
 
@@ -211,6 +245,20 @@ export function compileTable(def: TableDef): CompiledTable {
     );
   });
 
+  const rails: number[] = [];
+  for (const r of def.rails ?? []) {
+    const [ax, ay] = r.a, [bx, by] = r.b;
+    const len = Math.hypot(bx - ax, by - ay);
+    if (!(len > 0)) throw new Error(`rail ${r.id ?? "?"}: needs two distinct points`);
+    if (!(r.radius > 0)) throw new Error(`rail ${r.id ?? "?"}: radius must be positive`);
+    rails.push(
+      fx(ax), fx(ay), fx((bx - ax) / len), fx((by - ay) / len), fx(len),
+      accel(r.strength), fx(r.radius),
+      r.dampingPerStep === undefined ? 0 : fx(r.dampingPerStep),
+      r.layers ?? -1,
+    );
+  }
+
   const posts = def.posts.flatMap((p) => [fx(p.x), fx(p.y), fx(p.r)]);
   const bumpers = def.bumpers.flatMap((b) => [fx(b.x), fx(b.y), fx(b.r), speed(b.kick), b.score | 0, b.xp | 0]);
   const flippers = def.flippers.flatMap((f) => [
@@ -224,8 +272,12 @@ export function compileTable(def: TableDef): CompiledTable {
     fx(Math.pow(0.5, 1000 / ((def.overspeedHalfLifeMs ?? DEFAULT_OVERSPEED_HALF_LIFE_MS) * STEP_RATE))),
     speed(def.hardMaxSpeed ?? def.maxSpeed * DEFAULT_HARD_MAX_FACTOR),
   ];
+  // rails and one-way directions are hashed only when present, so tables without them keep their hash
+  const anyOneWay = def.walls.some((w) => w.oneWay !== undefined);
   const hash = hashInts([
     ...scalars, -1, ...walls, -2, ...posts, -3, ...bumpers, -4, ...flippers, -5, ...zones, -6, ...verts, -7, ...punchers,
+    ...(rails.length ? [-8, ...rails] : []),
+    ...(anyOneWay ? [-9, ...wallPass] : []),
   ]);
 
   return {
@@ -234,9 +286,9 @@ export function compileTable(def: TableDef): CompiledTable {
     drainY: scalars[5]!, width: scalars[6]!,
     launcher: { x: scalars[7]!, y: scalars[8]!, speed: scalars[9]!, jitter: scalars[10]! },
     overspeedKeep: scalars[11]!, hardMaxSpeed: scalars[12]!,
-    walls: new Int32Array(walls), posts: new Int32Array(posts), bumpers: new Int32Array(bumpers),
+    walls: new Int32Array(walls), wallPass: new Int32Array(wallPass), posts: new Int32Array(posts), bumpers: new Int32Array(bumpers),
     flippers: new Int32Array(flippers), zones: new Int32Array(zones), zoneVerts: new Int32Array(verts),
-    punchers: new Int32Array(punchers),
+    punchers: new Int32Array(punchers), rails: new Int32Array(rails),
   };
 }
 

@@ -15,7 +15,7 @@ import { IN_LAUNCH, type TickInputs } from "./input.ts";
 import { nextRng, rngRange } from "./rng.ts";
 import {
   SUBSTEPS, speed, dutyOn, pointInPolygon, type CompiledTable,
-  WALL_STRIDE, POST_STRIDE, BUMPER_STRIDE, FLIPPER_STRIDE, PUNCHER_STRIDE, ZONE_STRIDE, MAX_TRIGGER_ZONES,
+  WALL_STRIDE, POST_STRIDE, BUMPER_STRIDE, FLIPPER_STRIDE, PUNCHER_STRIDE, ZONE_STRIDE, MAX_TRIGGER_ZONES, RAIL_STRIDE,
   Z_VSTART, Z_VCOUNT, Z_MINX, Z_MINY, Z_MAXX, Z_MAXY, Z_FX, Z_FY, Z_MAG_X, Z_MAG_Y, Z_MAG_STRENGTH, Z_MAG_RADIUS,
   Z_DAMPING, Z_ACT_MODE, Z_ACT_A, Z_ACT_B, Z_ACT_C, Z_SET_LAYER, Z_DRAIN, Z_SCORE, Z_XP, Z_LAYERS, Z_DIR_X, Z_DIR_Y,
   ACT_DUTY, ACT_BUTTON,
@@ -101,6 +101,7 @@ export function step(st: Int32Array, t: CompiledTable, L: Layout, inputs: TickIn
       st[o + B_VY] = (st[o + B_VY]! + t.gravity) | 0;
       applyZones(st, t, L, o, b, tick, inputs, events);
       if (!st[o + B_ACTIVE]) continue; // drained by a zone
+      applyRails(st, t, o);
       // soft speed cap: overspeed drag shrinks the excess over maxSpeed by a
       // fixed fraction per step (exponential decay back to the cap); the drag is
       // proportional to the excess and vanishes at the cap. hardMaxSpeed is an
@@ -262,6 +263,51 @@ function applyZones(st: Int32Array, t: CompiledTable, L: Layout, o: number, ball
   st[o + B_ZONES] = mask;
 }
 
+/**
+ * Magnetic rails. Inside a rail's effect strip (the segment widened by `radius`
+ * on each side, square at both ends) a ball is pulled perpendicular to the
+ * segment, towards its nearest point, with acceleration
+ *   a = strength * (radius - d) / radius
+ * where d is the distance from the ball to the segment. Outside the strip there
+ * is no pull, so the ball is let go at the ends. Optional damping scales the
+ * across-rail velocity while the ball is inside, so it doesn't swing across.
+ */
+function applyRails(st: Int32Array, t: CompiledTable, o: number): void {
+  const rl = t.rails;
+  if (rl.length === 0) return;
+  const layerBit = 1 << st[o + B_LAYER]!;
+  const bx = st[o + B_X]!, by = st[o + B_Y]!;
+  for (let k = 0; k < rl.length; k += RAIL_STRIDE) {
+    if (!(rl[k + 8]! & layerBit)) continue;
+    const ax = rl[k]!, ay = rl[k + 1]!, ux = rl[k + 2]!, uy = rl[k + 3]!, len = rl[k + 4]!;
+    const radius = rl[k + 6]!;
+    // position along the rail, measured from A: outside the segment's ends the strip ends, so no pull
+    const px = bx - ax, py = by - ay;
+    const along = Math.trunc((px * ux + py * uy) / FX_ONE) | 0;
+    if (along < 0 || along > len) continue;
+    // nearest point on the segment (the tangent point)
+    const cx = (ax + Math.trunc((ux * along) / FX_ONE)) | 0;
+    const cy = (ay + Math.trunc((uy * along) / FX_ONE)) | 0;
+    const dx = cx - bx, dy = cy - by;
+    const dist = vlen(dx, dy);
+    if (dist === 0 || dist >= radius) continue;
+    const nx = fdiv(dx, dist), ny = fdiv(dy, dist);
+    const mag = fmul(rl[k + 5]!, fdiv(radius - dist, radius));
+    st[o + B_VX] = (st[o + B_VX]! + fmul(nx, mag)) | 0;
+    st[o + B_VY] = (st[o + B_VY]! + fmul(ny, mag)) | 0;
+    const damp = rl[k + 7]!;
+    if (damp > 0) {
+      // keep the along-rail component, scale the perpendicular component by `damp`
+      const vx = st[o + B_VX]!, vy = st[o + B_VY]!;
+      const va = (fmul(vx, ux) + fmul(vy, uy)) | 0;
+      const alongX = fmul(va, ux), alongY = fmul(va, uy);
+      const perpX = vx - alongX, perpY = vy - alongY;
+      st[o + B_VX] = (alongX + fmul(perpX, damp)) | 0;
+      st[o + B_VY] = (alongY + fmul(perpY, damp)) | 0;
+    }
+  }
+}
+
 /** Push the ball out along unit normal (nx,ny) by pen and reflect its velocity relative to a moving surface. Returns approach speed (<0 if approaching). */
 function resolve(st: Int32Array, o: number, nx: Fx, ny: Fx, pen: Fx, svx: Fx, svy: Fx, e: Fx): Fx {
   st[o + B_X] = (st[o + B_X]! + fmul(nx, pen)) | 0;
@@ -307,6 +353,10 @@ function collideStatic(st: Int32Array, t: CompiledTable, L: Layout, o: number, b
   const w = t.walls;
   for (let k = 0; k < w.length; k += WALL_STRIDE) {
     if (!(w[k + 5]! & layerBit)) continue;
+    // one-way: a ball moving along the pass direction crosses freely
+    const seg = k / WALL_STRIDE * 2;
+    const pxw = t.wallPass[seg]!, pyw = t.wallPass[seg + 1]!;
+    if ((pxw | pyw) !== 0 && fmul(st[o + B_VX]!, pxw) + fmul(st[o + B_VY]!, pyw) > 0) continue;
     const bx = st[o + B_X]!, by = st[o + B_Y]!;
     const ax = w[k]!, ay = w[k + 1]!, ex = w[k + 2]!, ey = w[k + 3]!;
     if (bx + r < Math.min(ax, ex) || bx - r > Math.max(ax, ex) || by + r < Math.min(ay, ey) || by - r > Math.max(ay, ey)) continue;

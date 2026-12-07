@@ -46,7 +46,8 @@
     .ui-panel.title .ui-item { justify-content: center; font-size: 22px; animation: blink 1.2s steps(2, start) infinite; border: none; background: none; }
     .ui-panel.title .ui-item .ui-label::before { content: none; }
     .ui-panel.title .ui-hint { display: none; }
-    @keyframes blink { to { visibility: hidden; } }
+    /* opacity, not visibility: a hidden element takes no taps, so the blink must keep the item tappable */
+    @keyframes blink { to { opacity: .15; } }
     /* high scores */
     .ui-scores { width: 100%; border-collapse: collapse; font: 16px ui-monospace, monospace; margin: 4px 0 6px; }
     .ui-scores td { padding: 4px 8px; }
@@ -66,6 +67,7 @@
     <span class="stat">Score <b id="score">0</b></span>
     <span class="stat"><b id="balls"></b></span>
     <span class="stat">Level <b id="level">0</b></span>
+    <span class="stat" title="Play speed: [ slower, ] faster">Speed <b id="speedx">1.0×</b></span>
     <span class="spacer"></span>
     <button id="zoom-out" title="Zoom out (-)">−</button>
     <button id="zoom-in" title="Zoom in (+)">+</button>
