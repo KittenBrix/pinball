@@ -34,7 +34,7 @@ import { GameSession } from "./game.ts";
 import { DebugTools } from "./debug.ts";
 import { UI, el, type Screen, type MenuItem } from "./ui.ts";
 import type { CameraMode } from "./camera.ts";
-import { loadSettings, saveSettings, DEFAULT_BINDINGS, ACTIONS, keyName, type Settings, type Action } from "./storage.ts";
+import { loadSettings, saveSettings, DEFAULT_BINDINGS, ACTIONS, keyName, clampPlaySpeed, PLAY_SPEED, type Settings, type Action } from "./storage.ts";
 import {
   newGameSave, listSaves, loadGameSave, writeGameSave, deleteGameSave, lastSaveId, exportGameSave, pickSaveFile,
   addScore, formatPlayTime, HIGH_SCORE_SLOTS, type GameSave, type TableSave,
@@ -115,6 +115,15 @@ function updateHud(): void {
   $("score").textContent = session.score.toLocaleString();
   $("level").textContent = String(session.level);
   $("balls").textContent = session.mode === "free" ? "Free play" : `Ball ${ballNo(session)} / ${session.ballsPerGame}`;
+  $("speedx").textContent = `${settings.playSpeed.toFixed(1)}×`;
+}
+
+/** Set the play speed (stored, shown in the HUD). Affects game time only; the physics step is unchanged. */
+function setPlaySpeed(v: number): void {
+  settings.playSpeed = clampPlaySpeed(v);
+  saveSettings(settings);
+  $("speedx").textContent = `${settings.playSpeed.toFixed(1)}×`;
+  banner(`Speed ${settings.playSpeed.toFixed(1)}×`, 1200);
 }
 
 // ------------------------------------------------------------- saving
@@ -157,8 +166,11 @@ function getReady(): void {
 
 function promptLaunch(): void {
   if (!session || session.ballInPlay() || session.gameOver) return;
-  const launch = keyName(settings.bindings.launch[0] ?? "Space");
-  banner(session.mode === "free" ? `Press ${launch} to launch` : `Ball ${session.ballsUsed + 1} of ${session.ballsPerGame} · press ${launch}`);
+  // touch-only devices launch by tapping the bottom centre of the table (see controls.ts)
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const verb = coarse ? "Tap" : "Press";
+  const key = coarse ? "bottom centre" : keyName(settings.bindings.launch[0] ?? "Space");
+  banner(session.mode === "free" ? `${verb} ${key} to launch` : `Ball ${session.ballsUsed + 1} of ${session.ballsPerGame} · ${verb.toLowerCase()} ${key}`);
 }
 
 function startFree(tableId: string): void {
@@ -612,6 +624,11 @@ function settingsScreen(back: () => void, focus = 0): Screen {
       },
       { label: "Balls per game", value: () => String(settings.ballsPerGame), hint: "Applies to new runs", onChange: () => { settings.ballsPerGame = settings.ballsPerGame === 3 ? 5 : 3; commit(); } },
       { label: "Controls", value: () => "›", onSelect: () => ui.show(controlsScreen(self(2))) },
+      {
+        label: "Play speed", value: () => `${settings.playSpeed.toFixed(1)}×`,
+        hint: "0.1× to 2×. Slow motion to check fast collisions. In play: [ slower, ] faster",
+        onChange: (d) => setPlaySpeed(settings.playSpeed + d * PLAY_SPEED.step),
+      },
       { label: "Speed overlay", value: () => onOff(settings.showSpeed), hint: "Ball speeds in the top-left corner", onChange: () => { settings.showSpeed = !settings.showSpeed; commit(); } },
       { label: "Collision logs", value: () => onOff(settings.logCollisions), hint: "Every hit and launch in the browser console (F12)", onChange: () => { settings.logCollisions = !settings.logCollisions; commit(); } },
       { label: "Back", onSelect: back },
@@ -648,6 +665,8 @@ function controlsScreen(back: () => void, focus = 0): Screen {
 function captureKey(action: Action, label: string, done: (code: string | null) => void): Screen {
   return {
     id: "capture", title: label, subtitle: "Press a key… (Esc to cancel)",
+    // touch has no key to press: a visible item so the screen can always be left by tapping
+    items: [{ label: "Cancel", onSelect: () => done(null) }],
     onKey: (e) => {
       if (e.repeat) return true;
       if (e.code === "Escape") { done(action === "pause" ? "Escape" : null); return true; }
@@ -674,6 +693,8 @@ addEventListener("keydown", (e) => {
   if (phase !== "playing" || e.ctrlKey || e.metaKey || e.altKey) return;
   if (settings.bindings.pause.includes(e.code) && !e.repeat) { e.preventDefault(); pause(); return; }
   if (bound(e.code)) return; // a game key wins over a camera shortcut
+  if (e.code === "BracketLeft") setPlaySpeed(settings.playSpeed - PLAY_SPEED.step);
+  else if (e.code === "BracketRight") setPlaySpeed(settings.playSpeed + PLAY_SPEED.step);
   const cam = renderer.camera;
   if (e.code === "Equal" || e.code === "NumpadAdd") cam.zoomBy(ZOOM_STEP);
   else if (e.code === "Minus" || e.code === "NumpadSubtract") cam.zoomBy(1 / ZOOM_STEP);
@@ -715,7 +736,7 @@ renderer.app.ticker.add(() => {
     if (readyUntil) { readyUntil = 0; banner(""); }
     session.playTimeMs += dt;
     if (current) current.playTimeMs += dt;
-    acc = Math.min(acc + dt, MAX_CATCHUP_TICKS * TICK_MS);
+    acc = Math.min(acc + dt * settings.playSpeed, MAX_CATCHUP_TICKS * TICK_MS); // play speed scales game time only
     let ended = false;
     while (acc >= TICK_MS && !ended) {
       prev.set(session.sim.state);

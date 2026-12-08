@@ -13,7 +13,7 @@
  * build() converts everything into the engine's per-step format.
  */
 import {
-  type TableDef, type ZoneDef, type WallDef, type Activation,
+  type TableDef, type ZoneDef, type WallDef, type RailDef, type Activation,
   STEP_RATE, TICK_RATE, IN_LEFT, IN_RIGHT, IN_LAUNCH, IN_SPECIAL, MAX_TRIGGER_ZONES,
 } from "@pinball/sim";
 import type { Pt } from "./geom.ts";
@@ -57,6 +57,8 @@ export interface WallOptions {
   layers?: number[];
   /** force open/closed instead of what the shape says */
   closed?: boolean;
+  /** one-way: balls may cross only while moving along this vector (see WallDef.oneWay) */
+  oneWay?: Pt;
 }
 
 export interface ZoneOptions {
@@ -112,6 +114,7 @@ export class TableBuilder {
   private svg?: SvgDoc;
   private walls_: WallDef[] = [];
   private zones_: ZoneDef[] = [];
+  private rails_: RailDef[] = [];
   private posts_: TableDef["posts"] = [];
   private bumpers_: TableDef["bumpers"] = [];
   private flippers_: TableDef["flippers"] = [];
@@ -149,7 +152,22 @@ export class TableBuilder {
         closed: o.closed ?? sp.closed,
         restitution: o.restitution,
         layers: mask(o.layers, undefined),
+        oneWay: o.oneWay,
       });
+    });
+    return this;
+  }
+
+  // ---------------------------------------------------------------- rails
+  /**
+   * Magnetic rail along a straight segment (see RailDef). `radius` is the half-width
+   * of the effect area in mm; `dampingPerStep` is the fraction of across-rail speed
+   * kept per physics step (default 0.9, which stops the ball swinging across the line).
+   */
+  rail(a: Pt, b: Pt, o: { strength: number; radius: number; dampingPerStep?: number; layers?: number[]; id?: string }): this {
+    this.rails_.push({
+      id: o.id, a, b, strength: o.strength, radius: o.radius,
+      dampingPerStep: o.dampingPerStep ?? 0.9, layers: mask(o.layers, undefined),
     });
     return this;
   }
@@ -282,7 +300,7 @@ export class TableBuilder {
       overspeedHalfLifeMs: o.overspeedHalfLifeMs, hardMaxSpeed: o.hardMaxSpeed,
       restitution: o.restitution ?? 0.55, maxBalls: o.maxBalls ?? 3, drainY: o.drainY ?? o.height,
       launcher: this.launcher_,
-      walls: this.walls_, zones, posts: this.posts_, bumpers: this.bumpers_,
+      walls: this.walls_, zones, rails: this.rails_.length ? this.rails_ : undefined, posts: this.posts_, bumpers: this.bumpers_,
       flippers: this.flippers_, punchers: this.punchers_,
     });
   }

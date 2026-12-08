@@ -19,6 +19,16 @@ function zoneColor(z: ZoneDef): string {
 
 const LAYER_COLORS = ["#8fa3c7", "#5bd6a5", "#d65bb0", "#5bb0d6"];
 
+/** A dashed line from p to q (table units; dash and gap lengths in table units). */
+function dashedLine(g: Graphics, p: [number, number], q: [number, number], dash: number, gap: number, width: number, color: number, alpha: number): void {
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
+  for (let t = 0; t < len; t += dash + gap) {
+    const e = Math.min(t + dash, len);
+    g.moveTo(p[0] + ux * t, p[1] + uy * t).lineTo(p[0] + ux * e, p[1] + uy * e).stroke({ width, color, alpha });
+  }
+}
+
 /**
  * Draws a table from sim state. Reads state only: rendering can never affect
  * the simulation. Floats are fine here.
@@ -27,6 +37,7 @@ export class Renderer {
   private world = new Container();
   private dynamic = new Graphics();
   private overlay = new Graphics(); // upper layers (ramps) drawn above the playfield
+  private rails = new Graphics(); // magnetic rails, redrawn each frame at a constant on-screen width
   camera: Camera;
   private lastDraw = performance.now();
   private tracked: TrackedBall[] = [];
@@ -60,7 +71,7 @@ export class Renderer {
   private rebuild(): void {
     this.world.removeChildren();
     this.overlay = new Graphics();
-    this.world.addChild(this.drawStatic(), this.dynamic, this.overlay);
+    this.world.addChild(this.drawStatic(), this.dynamic, this.rails, this.overlay);
     this.camera.snap();
   }
 
@@ -92,6 +103,38 @@ export class Renderer {
     return g;
   }
 
+  /**
+   * Magnetic rails, in screen pixels whatever the zoom: a 5 px core with a 10 px glow,
+   * and a dotted outline of the effect strip (the rail's radius on each side, square ends).
+   * The glow is stacked strokes that fade out towards the edge (not a true blur).
+   */
+  private drawRails(): void {
+    const g = this.rails;
+    g.clear();
+    const scale = this.world.scale.x || 1;
+    const px = (v: number) => v / scale; // screen pixels -> table units
+    for (const r of this.sim.table.def.rails ?? []) {
+      const color = r.strength >= 0 ? 0x7ad8f2 : 0xf2a27a;
+      const pts = [r.a[0], r.a[1], r.b[0], r.b[1]];
+
+      // effect area: dotted outline of the strip, r.radius either side of the segment
+      const ux = r.b[0] - r.a[0], uy = r.b[1] - r.a[1];
+      const len = Math.hypot(ux, uy);
+      const nx = (-uy / len) * r.radius, ny = (ux / len) * r.radius;
+      const corners: [number, number][] = [
+        [r.a[0] + nx, r.a[1] + ny], [r.b[0] + nx, r.b[1] + ny],
+        [r.b[0] - nx, r.b[1] - ny], [r.a[0] - nx, r.a[1] - ny],
+      ];
+      for (let i = 0; i < 4; i++) dashedLine(g, corners[i]!, corners[(i + 1) % 4]!, px(6), px(5), px(1.5), color, 0.55);
+
+      // glow: outer to inner, the 10 px halo fades out as it widens
+      for (const [w, a] of [[25, 0.05], [19, 0.1], [13, 0.18], [7, 0.3]] as const) {
+        g.poly(pts, false).stroke({ width: px(w), color, alpha: a, cap: "round", join: "round" });
+      }
+      g.poly(pts, false).stroke({ width: px(5), color: 0xe8f8ff, alpha: 1, cap: "round", join: "round" });
+    }
+  }
+
   /** Draw interpolated between `prev` and the current state (alpha 0..1). */
   draw(prev: Int32Array, alpha: number, inputs: number[]): void {
     const sim = this.sim, st = sim.state, L = sim.layout, d = sim.table.def, t = sim.table;
@@ -99,6 +142,7 @@ export class Renderer {
     const tick = st[H_TICK]!;
     g.clear();
     over.clear();
+    this.drawRails();
 
     const allInputs = Array.from({ length: MAX_PLAYERS }, (_, p) => inputs[p] ?? 0);
     d.zones.forEach((z, i) => {

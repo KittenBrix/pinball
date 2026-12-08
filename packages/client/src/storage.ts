@@ -26,9 +26,17 @@ export const DEFAULT_BINDINGS: Bindings = {
   pause: ["Escape", "KeyP"],
 };
 
+/** Play speed: 1 = real time. Below 1 is slow motion for checking fast collisions; above 1 is fast forward. */
+export const PLAY_SPEED = { min: 0.1, max: 2, step: 0.1 } as const;
+export const clampPlaySpeed = (v: unknown): number =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.round(Math.min(PLAY_SPEED.max, Math.max(PLAY_SPEED.min, v)) / PLAY_SPEED.step) / Math.round(1 / PLAY_SPEED.step) // exact decimal, no 0.30000000000000004
+    : 1;
+
 export interface Settings {
   camera: "auto" | CameraMode;
   ballsPerGame: number;
+  playSpeed: number;
   showSpeed: boolean;
   logCollisions: boolean;
   bindings: Bindings;
@@ -37,6 +45,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   camera: "auto",
   ballsPerGame: 3,
+  playSpeed: 1,
   showSpeed: false,
   logCollisions: false,
   bindings: DEFAULT_BINDINGS,
@@ -65,6 +74,7 @@ export function loadSettings(): Settings {
   return {
     camera: s.camera === "fit" || s.camera === "follow" ? s.camera : "auto",
     ballsPerGame: s.ballsPerGame === 5 ? 5 : 3,
+    playSpeed: clampPlaySpeed(s.playSpeed),
     showSpeed: s.showSpeed === true,
     logCollisions: s.logCollisions === true,
     bindings,
